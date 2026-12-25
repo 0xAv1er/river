@@ -37,14 +37,13 @@ pnpm build:site   # 构建官网到 apps/site/dist/
 
 推送 `v*` 标签（如 `v0.2.0`）会触发 GitHub Actions：版本号取自标签，在 macOS、Windows、Linux 上分别构建，并直接发布为正式 Release（含自动更新用的 `latest*.yml`）。
 
-macOS 自动更新要求新旧版本由同一证书签名。第一次发布前需要准备一张自签代码签名证书（只做一次，之后一直用同一张）：
+macOS 安装包使用 `reflux-studio` 组织级的 Apple `Developer ID Application` 证书签名，并支持通过 App Store Connect API Key 进行 Apple 公证：
 
-1. 在 Mac 上打开“钥匙串访问 → 证书助理 → 创建证书”，名称填 **River Self Signed**（必须一字不差），身份类型“自签名根证书”，证书类型“代码签名”，有效期可在“让我覆盖默认值”里设长一些（如 3650 天）。
-2. 在“我的证书”里右键该证书 → 导出为 `.p12`，设一个密码。
-3. `base64 -i River.p12 | pbcopy`，在仓库 Settings → Secrets and variables → Actions 中新建 `MAC_CERT_P12`（粘贴 base64）和 `MAC_CERT_PASSWORD`（导出密码）。
-4. 把 `.p12` 和密码妥善备份。证书丢失后换新证书，已安装的旧版本将无法自动更新到新版本，只能手动下载一次。
+- **Org Secrets**：`APPLE_CERTIFICATE_P12`（`.p12` base64）、`APPLE_CERTIFICATE_PASSWORD`（导出密码）、`APPLE_API_KEY_P8`（`.p8` base64）、`APPLE_SIGNING_IDENTITY`、`APPLE_TEAM_ID`、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`
 
-本地 `pnpm dist` 使用 ad-hoc 签名，只用于自测。
+因为本仓库为公开仓库，在组织 Settings → Secrets and variables → Actions 中配置时需将可见性设为 All repositories 或包含本仓库。
+
+本地 `pnpm dist` 会自动使用钥匙串中的 `Developer ID Application` 证书签名（不自动公证，仅用于本地自测）。
 
 官网由 `.github/workflows/site.yml` 在 `main` 上自动发布到 GitHub Pages（仓库 Settings → Pages 的来源需设为 GitHub Actions）；PR 和 `main` 上的检查见 `ci.yml`。
 

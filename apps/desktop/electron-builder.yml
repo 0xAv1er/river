@@ -25,11 +25,12 @@ mac:
       arch: arm64
     - target: zip
       arch: arm64
-  # 本地构建用 ad-hoc 签名（不签名会留下残缺签名，被判为“已损坏”）。
-  # CI 发布时改用固定的自签证书（-c.mac.identity、forceCodeSigning），否则新版本无法通过 Squirrel.Mac 的签名校验
-  identity: '-'
-  # hardened runtime 只在公证时需要；ad-hoc 签名下开启它会让库校验拦下 libsql 的 .node
-  hardenedRuntime: false
+  # 未显式指定 identity 时，本地会自动选用钥匙串中的 Developer ID Application 证书（无证书则降级 ad-hoc）；
+  # CI 发布时通过 -c.mac.identity 与 -c.mac.forceCodeSigning=true 强制使用组织统一签名身份
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   # 官网下载区按这三处 artifactName 匹配安装包（apps/site/src/lib/store.ts 的 ASSET），改名时同步
   artifactName: ${productName}-${version}-${arch}.${ext}
 win:
