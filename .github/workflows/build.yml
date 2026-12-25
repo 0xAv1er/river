@@ -99,7 +99,8 @@ jobs:
         run: |
           pnpm build
           if [ "$RUNNER_OS" = macOS ]; then
-            pnpm exec electron-builder --publish never -c.extraMetadata.version=$VERSION -c.mac.identity="$SIGN_IDENTITY" -c.mac.forceCodeSigning=true
+            EB_IDENTITY="${SIGN_IDENTITY#Developer ID Application: }"
+            pnpm exec electron-builder --publish never -c.extraMetadata.version=$VERSION -c.mac.identity="$EB_IDENTITY" -c.mac.forceCodeSigning=true
           else
             pnpm exec electron-builder --publish never -c.extraMetadata.version=$VERSION
           fi
