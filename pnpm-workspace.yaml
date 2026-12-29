@@ -7,4 +7,3 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@mastra/core@1.69.0'
   - electron@44.4.5
-  - '@reflux-studio/porto@0.1.0 || 0.1.1 || 0.1.2'

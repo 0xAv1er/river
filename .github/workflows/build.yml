@@ -17,7 +17,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -28,39 +28,80 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # 每个平台在自己的 runner 上构建：libsql 原生模块按宿主平台安装，无法交叉打包
-          - target: macos
-            os: [self-hosted, macOS, ARM64]
-          - target: windows
-            os: windows-latest
-          - target: linux
-            os: ubuntu-latest
+        os: [macos-latest, windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      PORTO_GATEWAY_URL: ${{ vars.PORTO_GATEWAY_URL }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Build & Release via Porto
+
+      - name: Fetch Apple signing secrets from Infisical
+        if: runner.os == 'macOS'
+        uses: Infisical/secrets-action@v1.0.18
+        with:
+          method: oidc
+          identity-id: '024305b0-f2bc-465c-a18f-efb931c927c8'
+          project-id: '31f197f1-d739-426d-8d47-2b3198456263'
+          env-slug: prod
+          secret-path: /
+
+      - name: Prepare Apple notarization key
+        if: runner.os == 'macOS'
         shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
         run: |
-          ARGS=(release --target "$TARGET")
-          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
-            ARGS+=(--skip-upload)
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
+          echo "$APPLE_API_KEY_P8" | base64 --decode > "$KEY_PATH"
+          echo "APPLE_API_KEY=$KEY_PATH" >> "$GITHUB_ENV"
+
+      - name: Refresh prices snapshot
+        shell: bash
+        working-directory: apps/desktop
+        run: node scripts/prices.mjs || echo "prices snapshot skipped"
+
+      - name: Build and package
+        shell: bash
+        working-directory: apps/desktop
+        env:
+          CSC_LINK: ${{ env.APPLE_CERTIFICATE_P12 }}
+          CSC_KEY_PASSWORD: ${{ env.APPLE_CERTIFICATE_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            PUBLISH="always"
+          else
+            VERSION="$(node -p "require('./package.json').version")"
+            PUBLISH="never"
           fi
-          pnpm exec porto "${ARGS[@]}"
+          pnpm build
+          EXTRA_ARGS=()
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            EXTRA_ARGS+=(-c.mac.forceCodeSigning=true)
+          fi
+          pnpm exec electron-builder --publish "$PUBLISH" -c.extraMetadata.version="$VERSION" "${EXTRA_ARGS[@]}"
+
+      - name: Verify macOS code signature
+        if: runner.os == 'macOS'
+        shell: bash
+        working-directory: apps/desktop
+        run: |
+          OUT="$(codesign -dvvv dist/mac-arm64/River.app 2>&1)"
+          echo "$OUT"
+          echo "$OUT" | grep -F "Authority=Developer ID Application:"
+          echo "$OUT" | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
+
+      - name: Cleanup notarization key
+        if: always() && runner.os == 'macOS' && env.APPLE_API_KEY != ''
+        shell: bash
+        run: rm -f "$APPLE_API_KEY"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: river-${{ matrix.target }}
+          name: river-${{ runner.os }}
           path: |
             apps/desktop/dist/*.dmg
             apps/desktop/dist/*.zip
