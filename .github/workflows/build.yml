@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -23,99 +23,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
-  build:
+  release:
     needs: test
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: [self-hosted, macOS, ARM64]
-          - os: windows-latest
-          - os: ubuntu-latest
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-
-      - name: Fetch Apple signing secrets from Infisical
-        if: runner.os == 'macOS'
-        uses: Infisical/secrets-action@v1.0.18
-        with:
-          method: oidc
-          identity-id: '024305b0-f2bc-465c-a18f-efb931c927c8'
-          project-id: '31f197f1-d739-426d-8d47-2b3198456263'
-          env-slug: prod
-          secret-path: /
-
-      - name: Import Apple signing certificate
-        if: runner.os == 'macOS'
-        uses: apple-actions/import-codesign-certs@v7
-        with:
-          p12-file-base64: ${{ env.APPLE_CERTIFICATE_P12 }}
-          p12-password: ${{ env.APPLE_CERTIFICATE_PASSWORD }}
-
-      - name: Prepare Apple notarization key
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
-          echo "$APPLE_API_KEY_P8" | base64 --decode > "$KEY_PATH"
-          echo "APPLE_API_KEY=$KEY_PATH" >> "$GITHUB_ENV"
-
-      - name: Refresh prices snapshot
-        shell: bash
-        working-directory: apps/desktop
-        run: node scripts/prices.mjs || echo "prices snapshot skipped"
-
-      - name: Build and package
-        shell: bash
-        working-directory: apps/desktop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            VERSION="${GITHUB_REF_NAME#v}"
-            PUBLISH="always"
-          else
-            VERSION="$(node -p "require('./package.json').version")"
-            PUBLISH="never"
-          fi
-          pnpm build
-          EXTRA_ARGS=()
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            EB_IDENTITY="${APPLE_SIGNING_IDENTITY#Developer ID Application: }"
-            EXTRA_ARGS+=(-c.mac.forceCodeSigning=true "-c.mac.identity=$EB_IDENTITY")
-          fi
-          pnpm exec electron-builder --publish "$PUBLISH" -c.extraMetadata.version="$VERSION" "${EXTRA_ARGS[@]}"
-
-      - name: Verify macOS code signature
-        if: runner.os == 'macOS'
-        shell: bash
-        working-directory: apps/desktop
-        run: |
-          OUT="$(codesign -dvvv dist/mac-arm64/River.app 2>&1)"
-          echo "$OUT"
-          echo "$OUT" | grep -F "Authority=Developer ID Application:"
-          echo "$OUT" | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
-
-      - name: Cleanup notarization key
-        if: always() && runner.os == 'macOS' && env.APPLE_API_KEY != ''
-        shell: bash
-        run: rm -f "$APPLE_API_KEY"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: river-${{ runner.os }}
-          path: |
-            apps/desktop/dist/*.dmg
-            apps/desktop/dist/*.zip
-            apps/desktop/dist/*.exe
-            apps/desktop/dist/*.AppImage
-            apps/desktop/dist/*.blockmap
-            apps/desktop/dist/latest*.yml
-          if-no-files-found: error
+    uses: reflux-studio/.github/.github/workflows/electron-release.yml@main
+    with:
+      app-dir: apps/desktop
+      app-name: River.app
+      artifact-name: river
+      pre-build: (cd apps/desktop && node scripts/prices.mjs) || echo "prices snapshot skipped"
