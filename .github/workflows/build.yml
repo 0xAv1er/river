@@ -52,6 +52,13 @@ jobs:
           env-slug: prod
           secret-path: /
 
+      - name: Import Apple signing certificate
+        if: runner.os == 'macOS'
+        uses: apple-actions/import-codesign-certs@v7
+        with:
+          p12-file-base64: ${{ env.APPLE_CERTIFICATE_P12 }}
+          p12-password: ${{ env.APPLE_CERTIFICATE_PASSWORD }}
+
       - name: Prepare Apple notarization key
         if: runner.os == 'macOS'
         shell: bash
@@ -69,8 +76,6 @@ jobs:
         shell: bash
         working-directory: apps/desktop
         env:
-          CSC_LINK: ${{ env.APPLE_CERTIFICATE_P12 }}
-          CSC_KEY_PASSWORD: ${{ env.APPLE_CERTIFICATE_PASSWORD }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
@@ -83,7 +88,8 @@ jobs:
           pnpm build
           EXTRA_ARGS=()
           if [ "$RUNNER_OS" = "macOS" ]; then
-            EXTRA_ARGS+=(-c.mac.forceCodeSigning=true)
+            EB_IDENTITY="${APPLE_SIGNING_IDENTITY#Developer ID Application: }"
+            EXTRA_ARGS+=(-c.mac.forceCodeSigning=true "-c.mac.identity=$EB_IDENTITY")
           fi
           pnpm exec electron-builder --publish "$PUBLISH" -c.extraMetadata.version="$VERSION" "${EXTRA_ARGS[@]}"
 
