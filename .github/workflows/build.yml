@@ -5,6 +5,10 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+permissions:
+  contents: write
+  id-token: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -13,7 +17,7 @@ jobs:
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
@@ -24,106 +28,39 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 每个平台在自己的 runner 上构建：libsql 原生模块按宿主平台安装，无法交叉打包
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        include:
+          # 每个平台在自己的 runner 上构建：libsql 原生模块按宿主平台安装，无法交叉打包
+          - target: macos
+            os: [self-hosted, macOS, ARM64]
+          - target: windows
+            os: windows-latest
+          - target: linux
+            os: ubuntu-latest
     runs-on: ${{ matrix.os }}
+    env:
+      PORTO_GATEWAY_URL: ${{ vars.PORTO_GATEWAY_URL }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # 内置价格快照；拉取失败时沿用仓库里的快照
-      - run: node scripts/prices.mjs || echo "prices snapshot skipped"
-        shell: bash
-        working-directory: apps/desktop
-      # 版本号取自 tag（v1.2.3 → 1.2.3），手动触发时沿用 apps/desktop/package.json
-      - name: 版本号
-        shell: bash
-        working-directory: apps/desktop
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"; else echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"; fi
-          grep -Eq '^VERSION=[0-9]+\.[0-9]+\.[0-9]+' "$GITHUB_ENV" || { echo "::error::版本号为空或格式不对"; exit 1; }
-      # macOS 使用组织级 Developer ID Application 证书签名并配合 App Store Connect API Key 公证
-      - name: 导入 macOS 签名证书与公证凭据
-        if: runner.os == 'macOS'
+      - name: Build & Release via Porto
         shell: bash
         env:
-          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
-          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
-          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          TARGET: ${{ matrix.target }}
         run: |
-          if [ -z "$APPLE_CERTIFICATE_P12" ] || [ -z "$APPLE_CERTIFICATE_PASSWORD" ]; then
-            echo "::error::缺少组织 Secrets APPLE_CERTIFICATE_P12 / APPLE_CERTIFICATE_PASSWORD"
-            exit 1
+          ARGS=(release --target "$TARGET")
+          if [[ "$GITHUB_REF" != refs/tags/v* ]]; then
+            ARGS+=(--skip-upload)
           fi
-
-          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > cert.p12
-          security create-keychain -p ci build.keychain
-          security set-keychain-settings build.keychain
-          security unlock-keychain -p ci build.keychain
-          security import cert.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci build.keychain
-          security list-keychains -d user -s build.keychain $(security list-keychains -d user | tr -d '"')
-          rm -f cert.p12
-
-          if [ -n "$APPLE_SIGNING_IDENTITY" ]; then
-            IDENTITY="$APPLE_SIGNING_IDENTITY"
-          else
-            IDENTITY="$(security find-identity -v -p codesigning build.keychain | sed -n 's/.*"\(Developer ID Application:.*\)".*/\1/p' | head -n 1)"
-          fi
-          if [ -z "$IDENTITY" ]; then
-            echo "::error::在导入的证书中未找到有效的 Developer ID Application 签名身份"
-            exit 1
-          fi
-          echo "SIGN_IDENTITY=$IDENTITY" >> "$GITHUB_ENV"
-
-          if [ -n "$APPLE_API_KEY_P8" ] && [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER" ]; then
-            KEY_PATH="$RUNNER_TEMP/AuthKey_${APPLE_API_KEY_ID}.p8"
-            echo "$APPLE_API_KEY_P8" | base64 --decode > "$KEY_PATH"
-            echo "APPLE_API_KEY=$KEY_PATH" >> "$GITHUB_ENV"
-            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID" >> "$GITHUB_ENV"
-            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER" >> "$GITHUB_ENV"
-          else
-            echo "::warning::未配置完整的公证凭据（APPLE_API_KEY_P8 / APPLE_API_KEY_ID / APPLE_API_ISSUER），本次将仅签名不公证"
-          fi
-      - name: 打包
-        shell: bash
-        working-directory: apps/desktop
-        run: |
-          pnpm build
-          if [ "$RUNNER_OS" = macOS ]; then
-            EB_IDENTITY="${SIGN_IDENTITY#Developer ID Application: }"
-            pnpm exec electron-builder --publish never -c.extraMetadata.version=$VERSION -c.mac.identity="$EB_IDENTITY" -c.mac.forceCodeSigning=true
-          else
-            pnpm exec electron-builder --publish never -c.extraMetadata.version=$VERSION
-          fi
-      - name: 清理临时公证密钥
-        if: always() && runner.os == 'macOS' && env.APPLE_API_KEY != ''
-        shell: bash
-        run: rm -f "$APPLE_API_KEY"
-      - name: 断言 macOS 签名身份
-        if: runner.os == 'macOS'
-        shell: bash
-        working-directory: apps/desktop
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          OUT="$(codesign -dvvv dist/mac-arm64/River.app 2>&1)"
-          echo "$OUT"
-          echo "$OUT" | grep -F "Authority=$SIGN_IDENTITY"
-          if [ -n "$APPLE_TEAM_ID" ]; then
-            echo "$OUT" | grep -F "TeamIdentifier=$APPLE_TEAM_ID"
-          fi
+          pnpm exec porto "${ARGS[@]}"
       - uses: actions/upload-artifact@v4
         with:
-          name: river-${{ runner.os }}
+          name: river-${{ matrix.target }}
           path: |
             apps/desktop/dist/*.dmg
             apps/desktop/dist/*.zip
@@ -132,21 +69,3 @@ jobs:
             apps/desktop/dist/*.blockmap
             apps/desktop/dist/latest*.yml
           if-no-files-found: error
-
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-      # 正式发布（不是草稿）：electron-updater 看不到草稿
-      - uses: softprops/action-gh-release@v2
-        with:
-          files: artifacts/*
-          draft: false
-          make_latest: true
