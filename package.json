@@ -12,7 +12,7 @@
     "test": "pnpm -r test"
   },
   "devDependencies": {
-    "@reflux-studio/porto": "0.1.0",
+    "@reflux-studio/porto": "0.1.1",
     "@types/node": "^24.13.6",
     "typescript": "~5.9.3",
     "vitest": "^5.0.1"

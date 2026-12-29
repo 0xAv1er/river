@@ -9,8 +9,8 @@ importers:
   .:
     devDependencies:
       '@reflux-studio/porto':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.1.1
+        version: 0.1.1
       '@types/node':
         specifier: ^24.13.6
         version: 24.13.6
@@ -2028,8 +2028,8 @@ packages:
   '@radix-ui/rect@1.1.3':
     resolution: {integrity: sha512-JtyZR+mqgBibTo8xea3B6ZRmzZiM/YeVBtUkas6zMuXjAlfIFIW2FgqeM9eLyvEaYX66vr6DJMK+4U6LV0KhNw==}
 
-  '@reflux-studio/porto@0.1.0':
-    resolution: {integrity: sha512-7DTISU3vbH1jvVrqcmLDIMTksCTGwsYpR7YIWs3Qzn7OvFqowMzz0F+XrYpHHBkWvwcqt0/AXEcdPg79l2s9UQ==}
+  '@reflux-studio/porto@0.1.1':
+    resolution: {integrity: sha512-mdng8MIS2YKbRvIuAMzNsSHGMgEy8WYbPDTW6Lwf39VUJTl4dXMUGfUuqTo4YWv8kbK4+UyOtCZO/i3YTXhZHA==}
     engines: {node: '>=20.0.0'}
     hasBin: true
 
@@ -7781,7 +7781,7 @@ snapshots:
 
   '@radix-ui/rect@1.1.3': {}
 
-  '@reflux-studio/porto@0.1.0':
+  '@reflux-studio/porto@0.1.1':
     dependencies:
       commander: 13.1.0
       jiti: 2.7.0
