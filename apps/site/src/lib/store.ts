@@ -27,7 +27,7 @@ export const setSite = (p: Partial<State>) => {
 
 export const useSite = () => useSyncExternalStore(subscribe, get, get)
 
-export const REPO = 'https://github.com/reflux-studio/river'
+export const REPO = 'https://github.com/Xav1erSue/river'
 export const LATEST = `${REPO}/releases/latest`
 
 // 安装包文件名规则见 apps/desktop/electron-builder.yml 的 artifactName（mac: River-x.y.z-arm64.dmg，win: -x64-setup.exe，linux: -x86_64.AppImage）
@@ -39,13 +39,13 @@ function load() {
   loading = true
   const ua = navigator.userAgent
   setSite({ os: /Windows/i.test(ua) ? 'win' : /Linux/i.test(ua) && !/Android/i.test(ua) ? 'linux' : 'mac' })
-  fetch('https://api.github.com/repos/reflux-studio/river/releases/latest')
+  fetch('https://api.github.com/repos/Xav1erSue/river/releases/latest')
     .then((r) => (r.ok ? r.json() : null))
     .then((j: { tag_name: string; assets?: { name: string; browser_download_url: string }[] } | null) => {
       if (!j) return
       const rel: Release = { v: j.tag_name }
       // 响应内容不可信：只接受 GitHub 的下载地址，否则保持 releases/latest
-      const safe = (u?: string) => (u?.startsWith('https://github.com/reflux-studio/river/releases/download/') ? u : undefined)
+      const safe = (u?: string) => (u?.startsWith('https://github.com/Xav1erSue/river/releases/download/') ? u : undefined)
       for (const os of Object.keys(ASSET) as Os[]) rel[os] = safe(j.assets?.find((a) => ASSET[os].test(a.name))?.browser_download_url)
       setSite({ rel })
     })

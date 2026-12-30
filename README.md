@@ -4,11 +4,11 @@
 
 技术栈：Electron（electron-vite）· React + shadcn/ui · Mastra · SQLite（libSQL）。
 
-官网：<https://reflux-studio.github.io/river/>（中文）、[/en/](https://reflux-studio.github.io/river/en/)（英文）。
+官网：<https://xav1ersue.github.io/river/>（中文）、[/en/](https://xav1ersue.github.io/river/en/)（英文）。
 
 ## 下载
 
-在 [Releases](https://github.com/reflux-studio/river/releases) 下载对应平台的安装包：macOS（Apple Silicon）`.dmg`、Windows `-setup.exe`、Linux `.AppImage`。
+在 [Releases](https://github.com/Xav1erSue/river/releases) 下载对应平台的安装包：macOS（Apple Silicon）`.dmg`、Windows `-setup.exe`、Linux `.AppImage`。
 
 安装包用开发者自签证书签名，没有经过 Apple 公证：
 
@@ -37,7 +37,7 @@ pnpm build:site   # 构建官网到 apps/site/dist/
 
 推送 `v*` 标签（如 `v0.2.0`）会触发 GitHub Actions：版本号取自标签，在 macOS、Windows、Linux 上分别构建，并直接发布为正式 Release（含自动更新用的 `latest*.yml`）。
 
-macOS 安装包使用 `reflux-studio` 组织级的 Apple `Developer ID Application` 证书签名，并支持通过 App Store Connect API Key 进行 Apple 公证：
+macOS 安装包使用 Apple `Developer ID Application` 证书签名，并支持通过 App Store Connect API Key 进行 Apple 公证：
 
 - **Org Secrets**：`APPLE_CERTIFICATE_P12`（`.p12` base64）、`APPLE_CERTIFICATE_PASSWORD`（导出密码）、`APPLE_API_KEY_P8`（`.p8` base64）、`APPLE_SIGNING_IDENTITY`、`APPLE_TEAM_ID`、`APPLE_API_KEY_ID`、`APPLE_API_ISSUER`
 

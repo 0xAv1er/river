@@ -25,7 +25,7 @@ jobs:
 
   release:
     needs: test
-    uses: reflux-studio/.github/.github/workflows/electron-release.yml@main
+    uses: Xav1erSue/.github/.github/workflows/electron-release.yml@main
     with:
       app-dir: apps/desktop
       app-name: River.app

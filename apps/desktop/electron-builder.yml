@@ -15,7 +15,7 @@ asarUnpack:
 # 自动更新读取 GitHub Releases 上的 latest*.yml（ADR-005）
 publish:
   provider: github
-  owner: reflux-studio
+  owner: Xav1erSue
   repo: river
 mac:
   icon: build/icon.icns
