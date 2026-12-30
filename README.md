@@ -4,11 +4,11 @@
 
 技术栈：Electron（electron-vite）· React + shadcn/ui · Mastra · SQLite（libSQL）。
 
-官网：<https://hixav1er.github.io/river/>（中文）、[/en/](https://hixav1er.github.io/river/en/)（英文）。
+官网：<https://0xav1er.github.io/river/>（中文）、[/en/](https://0xav1er.github.io/river/en/)（英文）。
 
 ## 下载
 
-在 [Releases](https://github.com/hixav1er/river/releases) 下载对应平台的安装包：macOS（Apple Silicon）`.dmg`、Windows `-setup.exe`、Linux `.AppImage`。
+在 [Releases](https://github.com/0xAv1er/river/releases) 下载对应平台的安装包：macOS（Apple Silicon）`.dmg`、Windows `-setup.exe`、Linux `.AppImage`。
 
 安装包用开发者自签证书签名，没有经过 Apple 公证：
 

@@ -25,7 +25,7 @@ jobs:
 
   release:
     needs: test
-    uses: hixav1er/.github/.github/workflows/electron-release.yml@main
+    uses: 0xAv1er/.github/.github/workflows/electron-release.yml@main
     with:
       app-dir: apps/desktop
       app-name: River.app
